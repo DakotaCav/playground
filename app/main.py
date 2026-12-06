@@ -28,10 +28,13 @@ class TodoStore:
         self._next_id = 1
         self._lock = Lock()
 
-    def list(self, done: bool | None = None) -> list[Todo]:
+    def list(self, done: bool | None = None, q: str | None = None) -> list[Todo]:
         items = list(self._items.values())
         if done is not None:
             items = [t for t in items if t.done == done]
+        if q:
+            needle = q.casefold()
+            items = [t for t in items if needle in t.title.casefold()]
         return items
 
     def get(self, todo_id: int) -> Todo | None:
@@ -77,8 +80,8 @@ def health() -> dict[str, str]:
 
 
 @app.get("/todos", response_model=list[Todo])
-def list_todos(done: bool | None = None) -> list[Todo]:
-    return store.list(done)
+def list_todos(done: bool | None = None, q: str | None = None) -> list[Todo]:
+    return store.list(done, q)
 
 
 @app.post("/todos", response_model=Todo, status_code=status.HTTP_201_CREATED)

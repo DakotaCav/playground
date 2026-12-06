@@ -84,6 +84,30 @@ def test_list_filter_by_done(client):
     assert [t["title"] for t in client.get("/todos?done=false").json()] == ["open"]
 
 
+def test_list_search_by_title_case_insensitive(client):
+    make(client, "Buy MILK")
+    make(client, "buy oat milk")
+    make(client, "Walk dog")
+    titles = [t["title"] for t in client.get("/todos?q=milk").json()]
+    assert titles == ["Buy MILK", "buy oat milk"]
+    assert client.get("/todos?q=nothing").json() == []
+
+
+def test_list_search_combined_with_done(client):
+    make(client, "Buy milk")
+    make(client, "Drink milk", done=True)
+    make(client, "Walk dog")
+    assert [t["title"] for t in client.get("/todos?q=milk&done=false").json()] == ["Buy milk"]
+    assert [t["title"] for t in client.get("/todos?q=milk&done=true").json()] == ["Drink milk"]
+
+
+def test_list_empty_search_returns_all(client):
+    make(client, "a")
+    make(client, "b", done=True)
+    assert client.get("/todos?q=").json() == client.get("/todos").json()
+    assert len(client.get("/todos?q=").json()) == 2
+
+
 def test_patch_marks_done_and_keeps_title(client):
     todo = make(client)
     resp = client.patch(f"/todos/{todo['id']}", json={"done": True})

@@ -7,7 +7,7 @@ A minimal in-memory to-do API built with [FastAPI](https://fastapi.tiangolo.com/
 | Method | Path | Description |
 | ------ | ---- | ----------- |
 | GET | `/health` | Health check |
-| GET | `/todos` | List todos (optional `?done=true\|false` filter) |
+| GET | `/todos` | List todos (optional `?done=true\|false` filter and `?q=` case-insensitive title search) |
 | POST | `/todos` | Create a todo: `{"title": "...", "done": false}` |
 | GET | `/todos/{id}` | Get one todo |
 | PATCH | `/todos/{id}` | Update `title` and/or `done` |
