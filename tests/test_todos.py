@@ -1,0 +1,119 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app, store
+
+
+@pytest.fixture(autouse=True)
+def reset_store():
+    store.clear()
+    yield
+    store.clear()
+
+
+@pytest.fixture
+def client():
+    return TestClient(app)
+
+
+def make(client, title="Buy milk", **extra):
+    resp = client.post("/todos", json={"title": title, **extra})
+    assert resp.status_code == 201
+    return resp.json()
+
+
+def test_health(client):
+    resp = client.get("/health")
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "ok"}
+
+
+def test_list_starts_empty(client):
+    assert client.get("/todos").json() == []
+
+
+def test_create_returns_201_and_todo(client):
+    resp = client.post("/todos", json={"title": "Buy milk"})
+    assert resp.status_code == 201
+    assert resp.json() == {"id": 1, "title": "Buy milk", "done": False}
+
+
+def test_create_with_done_true(client):
+    assert make(client, done=True)["done"] is True
+
+
+def test_ids_increment(client):
+    assert [make(client, f"t{i}")["id"] for i in range(3)] == [1, 2, 3]
+
+
+def test_create_rejects_empty_title(client):
+    assert client.post("/todos", json={"title": ""}).status_code == 422
+
+
+def test_create_rejects_missing_title(client):
+    assert client.post("/todos", json={}).status_code == 422
+
+
+def test_create_rejects_too_long_title(client):
+    assert client.post("/todos", json={"title": "x" * 201}).status_code == 422
+
+
+def test_get_existing(client):
+    todo = make(client)
+    resp = client.get(f"/todos/{todo['id']}")
+    assert resp.status_code == 200
+    assert resp.json() == todo
+
+
+def test_get_missing_returns_404(client):
+    resp = client.get("/todos/999")
+    assert resp.status_code == 404
+    assert resp.json()["detail"] == "Todo 999 not found"
+
+
+def test_list_returns_all(client):
+    make(client, "a")
+    make(client, "b")
+    assert [t["title"] for t in client.get("/todos").json()] == ["a", "b"]
+
+
+def test_list_filter_by_done(client):
+    make(client, "open")
+    make(client, "finished", done=True)
+    assert [t["title"] for t in client.get("/todos?done=true").json()] == ["finished"]
+    assert [t["title"] for t in client.get("/todos?done=false").json()] == ["open"]
+
+
+def test_patch_marks_done_and_keeps_title(client):
+    todo = make(client)
+    resp = client.patch(f"/todos/{todo['id']}", json={"done": True})
+    assert resp.status_code == 200
+    assert resp.json() == {"id": todo["id"], "title": "Buy milk", "done": True}
+
+
+def test_patch_changes_title(client):
+    todo = make(client)
+    resp = client.patch(f"/todos/{todo['id']}", json={"title": "Buy oat milk"})
+    assert resp.json()["title"] == "Buy oat milk"
+    assert client.get(f"/todos/{todo['id']}").json()["title"] == "Buy oat milk"
+
+
+def test_patch_missing_returns_404(client):
+    assert client.patch("/todos/42", json={"done": True}).status_code == 404
+
+
+def test_patch_rejects_empty_title(client):
+    todo = make(client)
+    assert client.patch(f"/todos/{todo['id']}", json={"title": ""}).status_code == 422
+
+
+def test_delete_removes_todo(client):
+    todo = make(client)
+    resp = client.delete(f"/todos/{todo['id']}")
+    assert resp.status_code == 204
+    assert resp.content == b""
+    assert client.get(f"/todos/{todo['id']}").status_code == 404
+
+
+def test_delete_missing_returns_404(client):
+    assert client.delete("/todos/7").status_code == 404
