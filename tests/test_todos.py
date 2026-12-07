@@ -141,3 +141,31 @@ def test_delete_removes_todo(client):
 
 def test_delete_missing_returns_404(client):
     assert client.delete("/todos/7").status_code == 404
+
+
+def test_list_default_limit_is_20(client):
+    for i in range(25):
+        make(client, f"t{i}")
+    assert [t["id"] for t in client.get("/todos").json()] == list(range(1, 21))
+
+
+def test_list_limit_and_offset(client):
+    for i in range(5):
+        make(client, f"t{i}")
+    assert [t["id"] for t in client.get("/todos?limit=2").json()] == [1, 2]
+    assert [t["id"] for t in client.get("/todos?limit=2&offset=2").json()] == [3, 4]
+    assert [t["id"] for t in client.get("/todos?offset=3").json()] == [4, 5]
+    assert client.get("/todos?offset=10").json() == []
+
+
+def test_list_pagination_applies_after_filters(client):
+    for i in range(4):
+        make(client, f"open{i}")
+        make(client, f"done{i}", done=True)
+    titles = [t["title"] for t in client.get("/todos?done=true&limit=2&offset=1").json()]
+    assert titles == ["done1", "done2"]
+
+
+@pytest.mark.parametrize("query", ["limit=0", "limit=-1", "offset=-1", "limit=abc"])
+def test_list_rejects_invalid_pagination(client, query):
+    assert client.get(f"/todos?{query}").status_code == 422
