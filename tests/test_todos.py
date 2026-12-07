@@ -140,4 +140,12 @@ def test_delete_removes_todo(client):
 
 
 def test_delete_missing_returns_404(client):
-    assert client.delete("/todos/7").status_code == 404
+    resp = client.delete("/todos/999")
+    assert resp.status_code == 404
+    assert resp.json()["detail"] == "Todo 999 not found"
+
+
+def test_delete_twice_returns_404_second_time(client):
+    todo = make(client)
+    assert client.delete(f"/todos/{todo['id']}").status_code == 204
+    assert client.delete(f"/todos/{todo['id']}").status_code == 404
